@@ -73,6 +73,8 @@
       .btn.danger{background:#fff; border-color:var(--red); color:var(--red);}
       .btn.danger.armed{background:var(--red); color:#fff;}
       .btn.big{font-size:18px; padding:13px 26px;}
+      a.btn{text-decoration:none; display:inline-flex; align-items:center;}
+      a.btn[hidden]{display:none;}
 
       /* ---------- input row ---------- */
       .input-row{display:flex; gap:8px; margin-top:12px;}
@@ -176,6 +178,7 @@
       <main id="cards"></main>
       <div class="actions">
         <button class="btn primary big" id="printBtn" type="button">🖨 印刷する</button>
+        <a class="btn soft big" id="safariPrintLink" href="#" target="_blank" rel="noopener" hidden>印刷用にSafariで開く</a>
         <button class="btn danger" id="clearBtn" type="button">ぜんぶ消す</button>
       </div>
       <h2 class="preview-title">プレビュー</h2>
@@ -543,7 +546,59 @@
         saveDraft(); renderCards(); renderSheet(); setMsg('');
       });
 
-      $('printBtn').addEventListener('click', function () { window.print(); });
+      /* ---- printing ----
+         On iOS, window.print() silently does nothing when the page runs as
+         a home-screen web app (standalone): no error, no beforeprint, no
+         dialog. Detect that case (and any print() that fails to start) and
+         offer a handoff instead: the current sentences travel in the URL
+         fragment to the same page opened in Safari, where printing works.
+         The fragment is used because standalone and Safari do not share
+         localStorage, so the draft would otherwise be invisible there. */
+      function isStandalone() {
+        try {
+          return !!window.navigator.standalone ||
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        } catch (e) { return false; }
+      }
+      function encodeDraft() {
+        var payload = items.map(function (x) { return { o: x.original, k: x.kana, u: x.underline }; });
+        var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      function applyHashDraft() {
+        var m = /^#d=([A-Za-z0-9\-_]+)$/.exec(window.location.hash || '');
+        if (!m) return false;
+        try {
+          var b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          var data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+          if (!Array.isArray(data) || !data.length) return false;
+          items = data.slice(0, MAX).filter(function (x) { return x && typeof x.o === 'string'; }).map(function (x) {
+            return { id: uid(), original: x.o, kana: typeof x.k === 'string' ? x.k : x.o, underline: Array.isArray(x.u) ? x.u : [] };
+          });
+          if (!items.length) return false;
+          saveDraft();
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+          return true;
+        } catch (e) { return false; }
+      }
+      function showPrintFallback() {
+        var a = $('safariPrintLink');
+        a.href = window.location.pathname + '#d=' + encodeDraft();
+        a.hidden = false;
+        setMsg('この開き方では印刷画面が開きません。「印刷用にSafariで開く」を押して、開いた先でもう一度「印刷する」を押してください。');
+      }
+      var printStarted = false;
+      window.addEventListener('beforeprint', function () { printStarted = true; });
+      $('printBtn').addEventListener('click', function () {
+        if (!items.length) { setMsg('印刷する例文がありません。'); return; }
+        if (isStandalone()) { showPrintFallback(); return; }
+        printStarted = false;
+        try { window.print(); } catch (e) { showPrintFallback(); return; }
+        setTimeout(function () { if (!printStarted) showPrintFallback(); }, 900);
+      });
 
       /* ---- sets ---- */
       var modal = $('setsModal'), armedSet = null;
@@ -604,8 +659,10 @@
       /* ---- init ---- */
       buildBands();
       loadAll();
+      var fromHash = applyHashDraft();
       renderCards();
       renderSheet();
+      if (fromHash) setMsg('印刷用に例文を引き継ぎました。「印刷する」を押してください。');
       scaleSheet();
       window.addEventListener('resize', scaleSheet);
       initKuromoji();
