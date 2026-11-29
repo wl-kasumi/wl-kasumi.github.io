@@ -179,6 +179,7 @@
       <div class="actions">
         <button class="btn primary big" id="printBtn" type="button">🖨 印刷する</button>
         <a class="btn soft big" id="safariPrintLink" href="#" target="_blank" rel="noopener" hidden>印刷用にSafariで開く</a>
+        <button class="btn soft big" id="copyPrintLinkBtn" type="button" hidden>リンクをコピー</button>
         <button class="btn danger" id="clearBtn" type="button">ぜんぶ消す</button>
       </div>
       <h2 class="preview-title">プレビュー</h2>
@@ -584,12 +585,36 @@
           return true;
         } catch (e) { return false; }
       }
+      function handoffUrl() {
+        // The bounce page lives OUTSIDE this app's scope (/kanjisheet/), so
+        // iOS opens it in Safari instead of keeping the tap inside the
+        // home-screen app; it forwards to the app page keeping the draft
+        // fragment. An in-scope link would never leave the app.
+        return 'https://wl-kasumi.github.io/ks-print.html#d=' + encodeDraft();
+      }
       function showPrintFallback() {
         var a = $('safariPrintLink');
-        a.href = window.location.pathname + '#d=' + encodeDraft();
+        a.href = handoffUrl();
         a.hidden = false;
-        setMsg('この開き方では印刷画面が開きません。「印刷用にSafariで開く」を押して、開いた先でもう一度「印刷する」を押してください。');
+        $('copyPrintLinkBtn').hidden = false;
+        setMsg('この開き方では印刷画面が開きません。「印刷用にSafariで開く」を押して、開いた先でもう一度「印刷する」を押してください。開けないときは「リンクをコピー」→ Safariのアドレス欄に貼り付けでもできます。');
       }
+      $('copyPrintLinkBtn').addEventListener('click', function () {
+        var url = handoffUrl();
+        function done() { setMsg('リンクをコピーしました。Safariを開いて、アドレス欄に貼り付けてください。開いた先で「印刷する」を押せば印刷できます。'); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
+        } else { fallbackCopy(url); done(); }
+        function fallbackCopy(text) {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+      });
       var printStarted = false;
       window.addEventListener('beforeprint', function () { printStarted = true; });
       $('printBtn').addEventListener('click', function () {

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>印刷用リンク</title>
+  </head>
+  <body>
+    <p>漢字れんしゅうシートを Safari で開いています…</p>
+    <script>
+      // Bounce page for KanjiSheet printing: it sits outside the web app's
+      // scope (/kanjisheet/), so a home-screen app hands this URL to Safari.
+      // Forward to the app page, preserving the #d= draft fragment.
+      (function () {
+        var target = 'https://wl-kasumi.github.io/kanjisheet/' + (window.location.hash || '');
+        window.location.replace(target);
+      })();
+    </script>
+    <p>自動で開かない場合は <a id="go" href="https://wl-kasumi.github.io/kanjisheet/">こちら</a> を押してください。</p>
+    <script>
+      document.getElementById('go').href = 'https://wl-kasumi.github.io/kanjisheet/' + (window.location.hash || '');
+    </script>
+  </body>
+</html>
