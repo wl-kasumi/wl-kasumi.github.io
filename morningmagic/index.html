@@ -229,6 +229,16 @@
           <div id="editTaskList"></div>
         </div>
 
+        <div class="esec">
+          <h3>シールの調整（おうちの人用）</h3>
+          <div class="note" id="adjInfo" style="margin-bottom:8px; font-size:14px; font-weight:700; color:var(--ink);"></div>
+          <div class="erow">
+            <button class="mini" id="adjAdd" type="button" style="flex:1;">シールを1枚ふやす ＋</button>
+            <button class="mini" id="adjRemove" type="button" style="flex:1; background:var(--red);">シールを1枚へらす －</button>
+          </div>
+          <div class="note">「ふやす」は、今日の（今ひらいている あさ／よる の）シールとして追加します。テストのご褒美などに使ってください。朝＋夜のそろい判定や、10枚ごとの YouTube ボーナスの数にもそのまま入ります。「へらす」は、最後にもらったシールを1枚取り消します。</div>
+        </div>
+
         <div style="text-align:center;">
           <button class="bigbtn" id="editDone" type="button" style="background:var(--green); color:#fff;">おわり</button>
         </div>
@@ -596,6 +606,7 @@
         $('editRemindTime').value = r.time;
         $('newTaskName').value = '';
         renderEditTasks();
+        renderAdj();
         $('editOverlay').classList.add('show');
       }
       function applyEditTimes() {
@@ -632,6 +643,29 @@
           box.appendChild(row);
         });
       }
+      /* ---------- manual sticker adjustment (for parents) ---------- */
+      function renderAdj() {
+        var total = state.records.length;
+        var last = state.records[total - 1];
+        $('adjInfo').textContent = 'いまのシール: ' + total + '枚' +
+          (last ? '（さいごは ' + last.date + ' の ' + (last.isMorning ? 'あさ' : 'よる') + '）' : '');
+        $('adjRemove').style.opacity = total === 0 ? '.45' : '1';
+      }
+      $('adjAdd').addEventListener('click', function () {
+        var isMorning = tab === 0;
+        var s = STICKERS[Math.floor(Math.random() * STICKERS.length)];
+        state.records.push({ date: todayStr(), sticker: s, isMorning: isMorning });
+        save(); renderAdj(); render();
+      });
+      $('adjRemove').addEventListener('click', function () {
+        if (state.records.length === 0) return;
+        var last = state.records[state.records.length - 1];
+        var label = last.date + ' の ' + (last.isMorning ? 'あさ' : 'よる') + ' のシール ' + last.sticker;
+        if (!window.confirm('さいごのシール（' + label + '）を へらしますか？')) return;
+        state.records.pop();
+        save(); renderAdj(); render();
+      });
+
       $('editBtn').addEventListener('click', openEdit);
       $('editTarget').addEventListener('change', applyEditTimes);
       $('editRemindOn').addEventListener('change', applyEditTimes);
