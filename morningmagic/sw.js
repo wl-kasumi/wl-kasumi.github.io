@@ -1,4 +1,4 @@
-const CACHE = 'morningmagic-v3';
+const CACHE = 'morningmagic-v4';
 
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
