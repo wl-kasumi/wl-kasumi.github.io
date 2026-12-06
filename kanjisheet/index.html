@@ -182,6 +182,7 @@
         <button class="btn soft big" id="copyPrintLinkBtn" type="button" hidden>リンクをコピー</button>
         <button class="btn danger" id="clearBtn" type="button">ぜんぶ消す</button>
       </div>
+      <div class="msg" id="printMsg"></div>
       <h2 class="preview-title">プレビュー</h2>
     </div>
 
@@ -592,28 +593,62 @@
         // fragment. An in-scope link would never leave the app.
         return 'https://wl-kasumi.github.io/ks-print.html#d=' + encodeDraft();
       }
+      function setPrintMsg(t) { $('printMsg').textContent = t || ''; }
       function showPrintFallback() {
         var a = $('safariPrintLink');
         a.href = handoffUrl();
         a.hidden = false;
         $('copyPrintLinkBtn').hidden = false;
-        setMsg('この開き方では印刷画面が開きません。「印刷用にSafariで開く」を押して、開いた先でもう一度「印刷する」を押してください。開けないときは「リンクをコピー」→ Safariのアドレス欄に貼り付けでもできます。');
+        // Feedback must live next to these buttons: the page-level message
+        // area sits at the top of the screen, out of view down here, which
+        // made taps look like "no reaction" on the real device.
+        setPrintMsg('この開き方では印刷画面が開きません。「印刷用にSafariで開く」を押して、開いた先でもう一度「印刷する」を押してください。開けないときは「リンクをコピー」→ Safariのアドレス欄に貼り付けでもできます。');
       }
-      $('copyPrintLinkBtn').addEventListener('click', function () {
-        var url = handoffUrl();
-        function done() { setMsg('リンクをコピーしました。Safariを開いて、アドレス欄に貼り付けてください。開いた先で「印刷する」を押せば印刷できます。'); }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
-        } else { fallbackCopy(url); done(); }
-        function fallbackCopy(text) {
+      $('safariPrintLink').addEventListener('click', function () {
+        // If Safari really took over, this page is hidden within a moment.
+        // Still visible after a wait means the hand-off did not happen, so
+        // steer to the copy route right here instead of failing silently.
+        setTimeout(function () {
+          if (!document.hidden) {
+            setPrintMsg('Safariが開かない場合は「リンクをコピー」を押して、Safariのアドレス欄に貼り付けて開いてください。');
+          }
+        }, 1500);
+      });
+      function copyTextSync(text) {
+        // Synchronous copy inside the tap handler: navigator.clipboard can
+        // be unavailable or hang in iOS standalone, so it is only the
+        // fallback here, not the primary path.
+        try {
           var ta = document.createElement('textarea');
           ta.value = text;
-          ta.style.position = 'fixed'; ta.style.opacity = '0';
+          ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;top:0;left:0;width:100%;font-size:16px;opacity:0.01;';
           document.body.appendChild(ta);
           ta.select();
-          try { document.execCommand('copy'); } catch (e) {}
+          ta.setSelectionRange(0, text.length);
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) {}
           document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
+      }
+      $('copyPrintLinkBtn').addEventListener('click', function () {
+        var btn = this;
+        var url = handoffUrl();
+        function done(ok) {
+          if (ok) {
+            var orig = 'リンクをコピー';
+            btn.textContent = 'コピーしました ✓';
+            setPrintMsg('リンクをコピーしました。Safariを開いて、アドレス欄に貼り付けてください。開いた先で「印刷する」を押せば印刷できます。');
+            setTimeout(function () { btn.textContent = orig; }, 2600);
+          } else {
+            setPrintMsg('コピーできませんでした。「印刷用にSafariで開く」を長押しして「コピー」でもできます。');
+          }
         }
+        if (copyTextSync(url)) { done(true); return; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
+        } else { done(false); }
       });
       var printStarted = false;
       window.addEventListener('beforeprint', function () { printStarted = true; });
