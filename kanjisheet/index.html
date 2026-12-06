@@ -75,6 +75,10 @@
       .btn.big{font-size:18px; padding:13px 26px;}
       a.btn{text-decoration:none; display:inline-flex; align-items:center;}
       a.btn[hidden]{display:none;}
+      #handoffUrlField{width:100%; font-size:12px; padding:10px 12px; margin-top:8px;
+        border:2px solid #D8D2C4; border-radius:12px; background:#fff; color:var(--dim);}
+      #handoffUrlField[hidden]{display:none;}
+      .diag{font-size:11px; color:var(--dim); margin-top:6px;}
 
       /* ---------- input row ---------- */
       .input-row{display:flex; gap:8px; margin-top:12px;}
@@ -183,6 +187,8 @@
         <button class="btn danger" id="clearBtn" type="button">ぜんぶ消す</button>
       </div>
       <div class="msg" id="printMsg"></div>
+      <input id="handoffUrlField" type="text" readonly hidden aria-label="印刷用リンク" />
+      <div class="diag" id="diagLine"></div>
       <h2 class="preview-title">プレビュー</h2>
     </div>
 
@@ -594,16 +600,33 @@
         return 'https://wl-kasumi.github.io/ks-print.html#d=' + encodeDraft();
       }
       function setPrintMsg(t) { $('printMsg').textContent = t || ''; }
+      var APP_VER = 'v7';
+      function renderDiag() {
+        $('diagLine').textContent = APP_VER + ' / ' + (isStandalone() ? 'アプリ表示' : 'ブラウザ表示');
+      }
       function showPrintFallback() {
         var a = $('safariPrintLink');
         a.href = handoffUrl();
         a.hidden = false;
         $('copyPrintLinkBtn').hidden = false;
+        // Manual route that cannot fail silently: programmatic copy is
+        // unreliable in iOS standalone (both execCommand and the async
+        // Clipboard API failed on the real device), so also show the URL
+        // in a field the user can tap and copy with the native callout.
+        var f = $('handoffUrlField');
+        f.value = handoffUrl();
+        f.hidden = false;
+        renderDiag();
         // Feedback must live next to these buttons: the page-level message
         // area sits at the top of the screen, out of view down here, which
         // made taps look like "no reaction" on the real device.
-        setPrintMsg('この開き方では印刷画面が開きません。「印刷用にSafariで開く」を押して、開いた先でもう一度「印刷する」を押してください。開けないときは「リンクをコピー」→ Safariのアドレス欄に貼り付けでもできます。');
+        setPrintMsg('この開き方では印刷画面が開きません。「印刷用にSafariで開く」を押して、開いた先でもう一度「印刷する」を押してください。開けないときは、下の欄をタップ→全選択→コピーして、Safariのアドレス欄に貼り付けてください。');
       }
+      $('handoffUrlField').addEventListener('focus', function () {
+        var f = this;
+        setTimeout(function () { try { f.select(); f.setSelectionRange(0, f.value.length); } catch (e) {} }, 30);
+        setPrintMsg('全選択できたら、表示される「コピー」を押してください。その後 Safari のアドレス欄に貼り付けると、文が引き継がれて開きます。');
+      });
       $('safariPrintLink').addEventListener('click', function () {
         // If Safari really took over, this page is hidden within a moment.
         // Still visible after a wait means the hand-off did not happen, so
@@ -720,6 +743,7 @@
       buildBands();
       loadAll();
       var fromHash = applyHashDraft();
+      renderDiag();
       renderCards();
       renderSheet();
       if (fromHash) setMsg('印刷用に例文を引き継ぎました。「印刷する」を押してください。');
